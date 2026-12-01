@@ -96,8 +96,9 @@ function run_3wa_netflix() {
                 return !appClass.flag.inControl && !appClass.flag.timeLineSliding && !!video && !video.seeking;
             },
             requestNativeSubtitle: function (slot, label) {
+                // Reading the selected track does not open the player menu.
+                if (appClass.method.canReadNativeSubtitle(appClass.method.getMovieID(), label)) return true;
                 if (!appClass.method.canSwitchNativeSubtitle()) return false;
-                if (appClass.method.getNativeSubtitleRow(label, true)) return true;
                 var row = appClass.method.getNativeSubtitleRow(label, false);
                 if (!row) return false;
                 appClass.method.setSubtitleCapturePending(slot, label);
@@ -105,7 +106,8 @@ function run_3wa_netflix() {
                 return true;
             },
             canReadNativeSubtitle: function (movieId, label) {
-                return appClass.method.canSwitchNativeSubtitle() &&
+                var video = $("video")[0];
+                return !!video && !video.seeking &&
                     movieId === appClass.method.getMovieID() &&
                     !!appClass.method.getNativeSubtitleRow(label, true);
             },

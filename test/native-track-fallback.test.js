@@ -30,6 +30,13 @@ test('native fallback only clicks an available track and trusts a confirmed nati
   assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);
   flag.inControl = true;
   assert.equal(methods.requestNativeSubtitle('sub2', 'English'), false);
+  assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);
+  assert.equal(methods.requestNativeSubtitle('sub1', 'Chinese'), true);
+  assert.equal(methods.canReadNativeSubtitle('A', 'Chinese'), true);
+  flag.timeLineSliding = true;
+  assert.equal(methods.canReadNativeSubtitle('A', 'Chinese'), true);
+  assert.equal(clicks, 0);
+  flag.timeLineSliding = false;
   flag.inControl = false;
   assert.equal(methods.requestNativeSubtitle('sub2', 'English'), true);
   assert.equal(clicks, 1);
