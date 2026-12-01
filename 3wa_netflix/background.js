@@ -82,7 +82,30 @@ function run_3wa_netflix() {
                 str = str.trim();
                 return str;
             },
+            isAllCapsSubtitle: function (str) { // 是否為全大寫字幕
+                var core = window.myNetflixSubtitleCore;
+                if (core != null && typeof (core.isAllCapsSubtitle) == "function") {
+                    return core.isAllCapsSubtitle(str);
+                }
+                return false;
+            },
+            isSubtitleOffLabel: function (subTitle) { // 是否為字幕「關閉」選項（各語言介面）
+                var core = window.myNetflixSubtitleCore;
+                if (core != null && typeof (core.isSubtitleOffLabel) == "function") {
+                    return core.isSubtitleOffLabel(subTitle, appClass.flag.subtitleOffLabel);
+                }
+                subTitle = String(subTitle == null ? "" : subTitle).trim();
+                return subTitle == "" || subTitle == "關閉";
+            },
+            isSubtitleOffSelected: function (subTitle) { // 明確選了「關閉」；null 或空字串代表還沒選，不算
+                if (subTitle == null || String(subTitle).trim() == "") return false;
+                return appClass.method.isSubtitleOffLabel(subTitle);
+            },
             fix_sentence_first_letter_upper_case: function (str) { // 句子，字首大寫
+                var core = window.myNetflixSubtitleCore;
+                if (core != null && typeof (core.toSentenceCase) == "function") {
+                    return core.toSentenceCase(str);
+                }
                 var txt = str;
                 txt = txt.toLowerCase();
                 var m = txt.split(".");
@@ -498,31 +521,44 @@ function run_3wa_netflix() {
 
                 appClass.method.registerFontSize();
             },
-            selectSubtitleFromMenu: function (kind, subTitle) {
+            findSubtitleMenuItem: function (target, subTitle) {
+                // 名稱完全相同才算；舊版用 :contains 是部分比對，存 English 會連 English (CC) 一起點到。
                 subTitle = String(subTitle == null ? "" : subTitle).trim();
-                if (subTitle == "") return;
-
-                var target = kind == "secondary" ? "次要字幕" : "主要字幕";
-                var hit = null;
-                $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='" + target + "'] li").each(function () {
+                var items = $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='" + target + "'] li");
+                if (subTitle == "") return $();
+                if (appClass.method.isSubtitleOffLabel(subTitle)) {
+                    // 存的是其他介面語言的「關閉」時，對應到選單第一項。
+                    return items.eq(0);
+                }
+                var hit = $();
+                items.each(function () {
                     if ($(this).text().trim() == subTitle) {
                         hit = $(this);
                         return false;
                     }
                 });
+                return hit;
+            },
+            selectSubtitleFromMenu: function (kind, subTitle) {
+                subTitle = String(subTitle == null ? "" : subTitle).trim();
+                if (subTitle == "") return;
 
-                if (hit != null) {
+                var target = kind == "secondary" ? "次要字幕" : "主要字幕";
+                var hit = appClass.method.findSubtitleMenuItem(target, subTitle);
+
+                if (hit.length != 0) {
                     hit.trigger("click");
                     return;
                 }
 
+                // 同步更新 window 上的值，否則換下一集時會用舊值把選擇改回去。
                 if (kind == "secondary") {
                     appClass.flag.sub2 = subTitle;
-                    appClass.method.setMemory("my_netflix_sub2", subTitle);
+                    appClass.method.setSettingValue("my_netflix_sub2", subTitle);
                 }
                 else {
                     appClass.flag.sub1 = subTitle;
-                    appClass.method.setMemory("my_netflix_sub1", subTitle);
+                    appClass.method.setSettingValue("my_netflix_sub1", subTitle);
                 }
             },
             applyFavoriteProfile: function (kind, index) {
@@ -706,7 +742,7 @@ function run_3wa_netflix() {
             setSubtitleCapturePending: function (subKind, subTitle) {
                 if (subKind == null || subTitle == null) return;
                 subTitle = String(subTitle).trim();
-                if (subTitle == "" || subTitle == "關閉") return;
+                if (appClass.method.isSubtitleOffLabel(subTitle)) return;
 
                 // page-hook 攔到 XML 時無法直接知道使用者 UI 選項，先記錄最近一次切換字幕。
                 var nowDT = new Date().getTime();
@@ -736,7 +772,7 @@ function run_3wa_netflix() {
                     }
                 }
 
-                if (result != null && result != "" && result != "關閉") return result;
+                if (appClass.method.isSubtitleOffLabel(result) == false) return result;
                 return null;
             },
             handleSubtitleXmlMessage: function (payload) {
@@ -1600,6 +1636,7 @@ function run_3wa_netflix() {
             subtitleCueCache: {}, //字幕 XML 解析後的 cue 快取
             sub1: null, //第一字幕
             sub2: null,  //第二字幕
+            subtitleOffLabel: null, //字幕選單第一項「關閉」在目前介面語言的名稱，例如 Off
             isSub1Image: false, //第一字幕是否圖片
             isSub2Image: false, //第二字幕是否圖片
             timelineBarDom: null, //播放條
@@ -3310,7 +3347,7 @@ function run_3wa_netflix() {
 
             //使用最後紀錄到的字幕
             appClass.flag.sub1 = window['my_netflix_sub1'].trim();
-            appClass.flag.sub2 = (window['my_netflix_sub2'] == "關閉") ? null : window['my_netflix_sub2'].trim();
+            appClass.flag.sub2 = appClass.method.isSubtitleOffLabel(window['my_netflix_sub2']) ? null : window['my_netflix_sub2'].trim();
             appClass.method.clearSubtitleHistory();
         }
         if (appClass.flag.mainSubHasData == false) {
@@ -3357,6 +3394,9 @@ function run_3wa_netflix() {
                 //再備份一個第二 div 變成「次要字幕」
                 $("#subMain_div").find("div[reqc='我的字幕選單']").find(">div").eq(1).attr('reqc', '主要字幕').clone().appendTo($("#subMain_div div[reqc='我的字幕選單']"));
                 $("#subMain_div").find("div[reqc='我的字幕選單']").find(">div").eq(2).attr('reqc', '次要字幕').find("h3").text('次要字幕');
+                //記下字幕選單第一項「關閉」在目前介面語言的名稱（英文介面是 Off）
+                var offLabel = $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='主要字幕'] li").eq(0).text().trim();
+                if (offLabel != "") appClass.flag.subtitleOffLabel = offLabel;
                 //第二字幕需要移除所有 SVG
                 $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='次要字幕'] svg").remove();
 
@@ -3490,7 +3530,9 @@ function run_3wa_netflix() {
                     var data_uiaName = $(this).attr('data-uia');
                     appClass.flag.sub1 = $(this).text();
                     appClass.method.setSubtitleCapturePending("sub1", appClass.flag.sub1.trim());
-                    $("div[reqc='原本的字幕選單'] li[data-uia='" + data_uiaName + "']").trigger("click");
+                    //複製選單時已選的那一項帶 -selected；換走再換回來時，原生選單裡已經沒有 -selected，要拿掉才點得到
+                    //（同 Issue 75 音訊的修法）
+                    $("div[reqc='原本的字幕選單'] li[data-uia='" + String(data_uiaName || "").replace("-selected", "") + "']").trigger("click");
                     //然後重建字幕選單
                     //$("#subMain_div").empty();
                     //appClass.flag.mainSubHasData = false;
@@ -3520,7 +3562,8 @@ function run_3wa_netflix() {
                     });
 
                     //存 memory sub1
-                    appClass.method.setMemory('my_netflix_sub1', appClass.flag.sub1.trim());
+                    //同步更新 window 上的值，否則換下一集時會用舊值把選擇改回去
+                    appClass.method.setSettingValue('my_netflix_sub1', appClass.flag.sub1.trim());
                     appClass.method.clearSubtitleHistory();
 
                     //避免穿透
@@ -3529,7 +3572,7 @@ function run_3wa_netflix() {
                 });
 
                 //觸發一次
-                $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='主要字幕'] li div:contains('" + window['my_netflix_sub1'] + "')").closest("li").trigger("click");
+                appClass.method.findSubtitleMenuItem("主要字幕", window['my_netflix_sub1']).trigger("click");
 
                 //註冊次要字幕被點到
                 $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='次要字幕'] li").unbind("click").click({ orin_class: orin_class }, function (e) {
@@ -3564,14 +3607,15 @@ function run_3wa_netflix() {
                     $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='次要字幕'] svg").closest("div").find("div").find("div").attr('class', set_class);
 
                     //存 memory sub2
-                    appClass.method.setMemory('my_netflix_sub2', appClass.flag.sub2.trim());
+                    //同步更新 window 上的值，否則換下一集時會用舊值把選擇改回去
+                    appClass.method.setSettingValue('my_netflix_sub2', appClass.flag.sub2.trim());
                     appClass.method.clearSubtitleHistory();
 
                     //避免穿透
                     e.stopPropagation();
                 });
                 //觸發一次
-                $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='次要字幕'] li div:contains('" + window['my_netflix_sub2'] + "')").closest("li").trigger("click");
+                appClass.method.findSubtitleMenuItem("次要字幕", window['my_netflix_sub2']).trigger("click");
 
                 //$("#subMain_div").find("> div").css({
                 //    "display": "block"
@@ -3679,7 +3723,7 @@ function run_3wa_netflix() {
                 //console.log(" li = 0 ");               
             }
             else if (
-                appClass.flag.sub2 != "關閉" &&
+                appClass.method.isSubtitleOffSelected(appClass.flag.sub2) == false &&
                 memorySub2Key != null &&
                 appClass.method.getMemory(memorySub2Key) == null
             ) {
@@ -3687,7 +3731,7 @@ function run_3wa_netflix() {
                 $("button[data-uia='control-audio-subtitle']").trigger("click");
                 //window['control-audio-subtitle_' + appClass.method.getMovieID()] = "control-audio-subtitle_clicked";
             }
-            if ((appClass.flag.isSub1Image == true && appClass.flag.sub1 != "關閉") || (appClass.flag.isSub2Image == true && appClass.flag.sub2 != "關閉")) {
+            if ((appClass.flag.isSub1Image == true && appClass.method.isSubtitleOffSelected(appClass.flag.sub1) == false) || (appClass.flag.isSub2Image == true && appClass.method.isSubtitleOffSelected(appClass.flag.sub2) == false)) {
                 $("button[data-uia='control-audio-subtitle']").trigger("click");
                 //console.log(" li = 000 ");
             }
@@ -3713,7 +3757,7 @@ function run_3wa_netflix() {
         var sub1Key = appClass.method.getSubtitleStorageKey(appClass.method.getMovieID(), appClass.flag.sub1);
         var sub1XmlSource = sub1Key == null ? null : appClass.method.getMemory(sub1Key);
 
-        if (sub1XmlSource != null && appClass.flag.sub1 != "關閉" && $("video").length != 0) {
+        if (sub1XmlSource != null && appClass.method.isSubtitleOffSelected(appClass.flag.sub1) == false && $("video").length != 0) {
             // 主字幕也優先用攔到的 XML，避免每輪都去切 Netflix 原生字幕。
             window['lastWord_a'] = appClass.method.xmlSubParse(sub1XmlSource, $("video")[0].currentTime) || "";
             window['lastImage_a'] = new Array();
@@ -3789,7 +3833,7 @@ function run_3wa_netflix() {
         }, 50)
         //一、二字幕不要一樣
         // console.log(appClass.flag);
-        if (appClass.flag.sub2 != null && appClass.flag.sub2 != "關閉" && appClass.flag.sub1 != appClass.flag.sub2) {
+        if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false && appClass.flag.sub1 != appClass.flag.sub2) {
 
             //如果第二字幕已在 memory my_netflix___SUB[movieID][字幕] 直接解晰
             var sub2Key = appClass.method.getSubtitleStorageKey(appClass.method.getMovieID(), appClass.flag.sub2);
@@ -3812,7 +3856,7 @@ function run_3wa_netflix() {
                     appClass.method.setSubtitleCapturePending("sub2", appClass.flag.sub2);
                     $("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單'] li[data-uia='subtitle-item-" + appClass.flag.sub2 + "']").trigger("click");
                     setTimeout(function () {
-                        if (appClass.flag.sub2 != null && appClass.flag.sub2 != "關閉") {
+                        if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false) {
                             //window['lastWord_b'] = $(".player-timedtext-text-container").text();
                             //console.log("window['lastWord_b']: " + window['lastWord_b']);
                             //這裡的 $(".player-timedtext-text-container") 有可能是多行...
@@ -3995,8 +4039,8 @@ function run_3wa_netflix() {
 
             if (window['lastWord_a'] != null) {
                 // Issue 90、六人行英文 CC 字幕，有全大寫的問題
-                if (window['my_netflix_auto_fix_english_first_letter_case'] == 'true' && appClass.flag.sub1 == '英語 (CC)') {
-                    //如果是 英語 CC 才要處理
+                // 原本只認繁中介面的「英語 (CC)」，英文等其他介面永遠不會觸發；改成直接看字幕是不是全大寫
+                if (window['my_netflix_auto_fix_english_first_letter_case'] == 'true' && appClass.method.isAllCapsSubtitle(window['lastWord_a'])) {
                     window['lastWord_a'] = appClass.method.fix_sentence_first_letter_upper_case(window['lastWord_a']);
                 }
                 // Issue 98、(可選擇) 自動移除 CC 字幕 [內容]，句首、句尾「-」號
@@ -4022,11 +4066,11 @@ function run_3wa_netflix() {
 
 
             if (window['lastWord_b'] != null) {
-                if (appClass.flag.sub2 != null && appClass.flag.sub2 != "關閉") {
+                if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false) {
 
                     // Issue 90、六人行英文 CC 字幕，有全大寫的問題
-                    if (window['my_netflix_auto_fix_english_first_letter_case'] == 'true' && appClass.flag.sub2 == '英語 (CC)') {
-                        //如果是 英語 CC 才要處理
+                    // 原本只認繁中介面的「英語 (CC)」，英文等其他介面永遠不會觸發；改成直接看字幕是不是全大寫
+                    if (window['my_netflix_auto_fix_english_first_letter_case'] == 'true' && appClass.method.isAllCapsSubtitle(window['lastWord_b'])) {
                         window['lastWord_b'] = appClass.method.fix_sentence_first_letter_upper_case(window['lastWord_b']);
                     }
                     // Issue 98、(可選擇) 自動移除 CC 字幕 [內容]，句首、句尾「-」號
@@ -4051,7 +4095,7 @@ function run_3wa_netflix() {
             appClass.method.collectSubtitleHistory();
             appClass.method.updateSubtitleHistorySidebar();
             if ((window['lastWord_b'] == null || window['lastWord_b'] == "") && window['lastImage_b'] != null && appClass.flag.isSub2Image == true) {
-                if (appClass.flag.sub2 != null && appClass.flag.sub2 != "關閉" && window['lastImage_b'] != "") {
+                if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false && window['lastImage_b'] != "") {
                     var m = window['lastImage_b'].split("\n");
                     for (var i = 0, max_i = m.length; i < max_i; i++) {
                         var img = "<img reqc='my3waSubDivSpan_2' src='" + m[i] + "' style='display:none;'>";

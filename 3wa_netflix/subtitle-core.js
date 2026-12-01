@@ -336,6 +336,87 @@
             String(totalMs).padStart(3, '0');
     }
 
+    // 字幕「關閉」在各語言介面叫法不同（繁中「關閉」、簡中「关闭」、英文「Off」、日文「オフ」）。
+    // 只認「關閉」時，英文介面選 Off 會被當成一種語言，跟主字幕輪流切換。
+    // menuOffLabel 是字幕選單第一項的實際名稱，用來補上其他語言介面。
+    var SUBTITLE_OFF_LABELS = ['關閉', '关闭', 'Off', 'オフ'];
+
+    function isSubtitleOffLabel(label, menuOffLabel) {
+        if (label == null) return true;
+        var text = String(label).trim();
+        if (text === '') return true;
+        if (SUBTITLE_OFF_LABELS.indexOf(text) !== -1) return true;
+        if (menuOffLabel != null && String(menuOffLabel).trim() !== '' && text === String(menuOffLabel).trim()) return true;
+        return false;
+    }
+
+    // 平假名、片假名、中日韓漢字、相容漢字、韓文音節
+    var CJK_PATTERN = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+    // 拉丁字母大寫 A-Z、À-Ö、Ø-Þ；小寫 a-z、ß-ö、ø-ÿ
+    var UPPER_LATIN_PATTERN = /[A-Z\u00c0-\u00d6\u00d8-\u00de]/g;
+    var LOWER_LATIN_PATTERN = /[a-z\u00df-\u00f6\u00f8-\u00ff]/;
+
+    // 「自動修正英文字幕大小寫」只處理全大寫字幕，不再依賴字幕名稱（原本只認繁中介面的「英語 (CC)」）。
+    // 只看拉丁字母：至少 2 個大寫且沒有小寫；含中日韓文字的不處理，避免改到中文字幕裡的英文縮寫。
+    function isAllCapsSubtitle(text) {
+        if (text == null) return false;
+        var value = String(text);
+        if (CJK_PATTERN.test(value)) return false;
+        var upper = value.match(UPPER_LATIN_PATTERN);
+        if (upper == null || upper.length < 2) return false;
+        return LOWER_LATIN_PATTERN.test(value) === false;
+    }
+
+    var KEEP_UPPER_WORDS = ['OK', 'TV', 'FBI', 'CIA', 'DNA', 'CEO', 'NYPD', 'NASA', 'USA', 'UK', 'DJ', 'DVD'];
+    var KEEP_UPPER_PATTERN = new RegExp('\\b(?:' + KEEP_UPPER_WORDS.join('|') + ')\\b', 'gi');
+
+    function isLowerLatinLetter(ch) {
+        return LOWER_LATIN_PATTERN.test(ch);
+    }
+
+    function isSentenceBoundary(ch) {
+        return ch === '' || /\s/.test(ch);
+    }
+
+    // 全大寫字幕改成一般句子大小寫：開頭、換行後、句號／問號／驚嘆號後的第一個字母大寫，其餘小寫。
+    // 刪節號不當句尾，原本的空白與標點都保留（舊版 split('.') 再 join('. ') 會把 "..." 變成 ". . ."）。
+    function toSentenceCase(text) {
+        if (text == null) return '';
+        var lower = String(text).toLowerCase();
+        var out = '';
+        var capitalizeNext = true;
+
+        for (var i = 0; i < lower.length; i++) {
+            var ch = lower.charAt(i);
+            if (capitalizeNext && isLowerLatinLetter(ch)) {
+                out += ch.toUpperCase();
+                capitalizeNext = false;
+                continue;
+            }
+            if (capitalizeNext && /[0-9]/.test(ch)) capitalizeNext = false;
+            out += ch;
+
+            var next = lower.charAt(i + 1);
+            if (ch === '\n') {
+                capitalizeNext = true;
+            }
+            else if ((ch === '!' || ch === '?') && isSentenceBoundary(next)) {
+                capitalizeNext = true;
+            }
+            else if (ch === '.' && lower.charAt(i - 1) !== '.' && next !== '.' && isSentenceBoundary(next)) {
+                capitalizeNext = true;
+            }
+        }
+
+        // 英文代名詞 I，包含 I'm、I'll 這類縮寫。
+        out = out.replace(/(^|[^A-Za-z0-9\u00c0-\u00ff])i(?=$|[^A-Za-z0-9\u00c0-\u00ff])/g, '$1I');
+        // 常見縮寫維持大寫，例如 OK、TV、FBI。
+        out = out.replace(KEEP_UPPER_PATTERN, function (word) {
+            return word.toUpperCase();
+        });
+        return out;
+    }
+
     return {
         createSubtitleHistoryState: createSubtitleHistoryState,
         createStorageKey: createStorageKey,
@@ -344,11 +425,14 @@
         formatSubtitleHistoryTime: formatSubtitleHistoryTime,
         getSubtitleHistoryRows: getSubtitleHistoryRows,
         htmlToSubtitleText: htmlToSubtitleText,
+        isAllCapsSubtitle: isAllCapsSubtitle,
+        isSubtitleOffLabel: isSubtitleOffLabel,
         isSubtitleXml: isSubtitleXml,
         normalizeSubtitleHistoryText: normalizeSubtitleHistoryText,
         parseSubtitleXml: parseSubtitleXml,
         parseTimeToSeconds: parseTimeToSeconds,
         recordSubtitleHistory: recordSubtitleHistory,
-        searchSubtitleHistoryRows: searchSubtitleHistoryRows
+        searchSubtitleHistoryRows: searchSubtitleHistoryRows,
+        toSentenceCase: toSentenceCase
     };
 });
