@@ -40,6 +40,44 @@ assert.equal(core.toSentenceCase('HE YELLED "RUN!" AND WE RAN.'), 'He yelled "ru
 // 刪節號後接右引號仍不算句尾。
 assert.equal(core.toSentenceCase('"WAIT..." HE SAID.'), '"Wait..." he said.');
 
+// 英文 CC 軌：各介面語言的名稱都認，不再只認繁中的「英語 (CC)」。
+assert.equal(core.isEnglishCcSubtitleName('English (CC)'), true);
+assert.equal(core.isEnglishCcSubtitleName(' English  (CC) '), true);
+assert.equal(core.isEnglishCcSubtitleName('English [CC]'), true);
+assert.equal(core.isEnglishCcSubtitleName('English CC'), true);
+assert.equal(core.isEnglishCcSubtitleName('英語 (CC)'), true);
+assert.equal(core.isEnglishCcSubtitleName('英文 (CC)'), true);
+assert.equal(core.isEnglishCcSubtitleName('英语（CC）'), true);
+assert.equal(core.isEnglishCcSubtitleName('Inglés (CC)'), true);
+assert.equal(core.isEnglishCcSubtitleName('English'), false);
+assert.equal(core.isEnglishCcSubtitleName('Spanish (CC)'), false);
+assert.equal(core.isEnglishCcSubtitleName('Español (CC)'), false);
+assert.equal(core.isEnglishCcSubtitleName('Englisch-Spanish (CC)'), false);
+assert.equal(core.isEnglishCcSubtitleName('Chinese (Simplified)'), false);
+assert.equal(core.isEnglishCcSubtitleName('Off'), false);
+assert.equal(core.isEnglishCcSubtitleName(null), false);
+
+// 勾選「自動修正英文字幕大小寫」後：主字幕、次字幕都走 fixEnglishCcCase，
+// 英文介面的英文 CC 仍會修正，西文原樣保留（不能把人名 ANA 改成 ana）。
+const enabled = true;
+const mainEnglishCc = { sub: 'English (CC)', text: 'WHERE IS ANA?' };
+const secondaryEnglishCc = { sub: 'English (CC)', text: '- WHO IS IT?\n- IT\'S ME.' };
+assert.equal(core.fixEnglishCcCase(enabled, mainEnglishCc.sub, mainEnglishCc.text), 'Where is ana?');
+assert.equal(core.fixEnglishCcCase(enabled, secondaryEnglishCc.sub, secondaryEnglishCc.text), '- Who is it?\n- It\'s me.');
+for (const spanishSub of ['Spanish (CC)', 'Español (CC)', 'Spanish']) {
+  assert.equal(core.fixEnglishCcCase(enabled, spanishSub, '¿DÓNDE ESTÁ ANA?'), '¿DÓNDE ESTÁ ANA?', 'main/secondary Spanish must stay as is: ' + spanishSub);
+}
+// 繁中介面的「英語 (CC)」仍然有效。
+assert.equal(core.fixEnglishCcCase(enabled, '英語 (CC)', 'WHAT ARE YOU DOING?'), 'What are you doing?');
+// 英文 CC 但不是全大寫：原樣保留。
+assert.equal(core.fixEnglishCcCase(enabled, 'English (CC)', 'Where is Ana?'), 'Where is Ana?');
+// 沒有勾選選項：一律不改。
+assert.equal(core.fixEnglishCcCase(false, 'English (CC)', 'WHAT ARE YOU DOING?'), 'WHAT ARE YOU DOING?');
+// 中文字幕、空值不受影響。
+assert.equal(core.fixEnglishCcCase(enabled, 'Chinese (Simplified)', '我在 FBI 工作'), '我在 FBI 工作');
+assert.equal(core.fixEnglishCcCase(enabled, 'English (CC)', ''), '');
+assert.equal(core.fixEnglishCcCase(enabled, 'English (CC)', null), null);
+
 // 「關閉」在各語言介面的叫法。
 assert.equal(core.isSubtitleOffLabel('關閉'), true);
 assert.equal(core.isSubtitleOffLabel('关闭'), true);

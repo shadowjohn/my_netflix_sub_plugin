@@ -5,13 +5,18 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const background = fs.readFileSync(path.join(root, '3wa_netflix', 'background.js'), 'utf8');
 
-// 大小寫修正不能再綁繁中介面的字幕名稱，否則英文介面的「English (CC)」永遠不會觸發。
+// 大小寫修正不能再綁繁中介面的字幕名稱，否則英文介面的「English (CC)」永遠不會觸發；
+// 也不能只看是不是全大寫，否則西文等其他語言會被誤改。主、次字幕都要帶自己的字幕名稱去判斷。
 assert.equal(background.includes("== '英語 (CC)'"), false, 'case fix must not depend on the zh-TW label');
 assert.ok(
-  background.includes("appClass.method.isAllCapsSubtitle(window['lastWord_a'])") &&
-  background.includes("appClass.method.isAllCapsSubtitle(window['lastWord_b'])"),
-  'case fix must check whether the subtitle text is all caps'
+  background.includes("window['lastWord_a'] = appClass.method.fixEnglishCcCase(appClass.flag.sub1, window['lastWord_a']);"),
+  'main subtitle case fix must check the main track name'
 );
+assert.ok(
+  background.includes("window['lastWord_b'] = appClass.method.fixEnglishCcCase(appClass.flag.sub2, window['lastWord_b']);"),
+  'secondary subtitle case fix must check the secondary track name'
+);
+assert.equal(background.includes('isAllCapsSubtitle(window['), false, 'case fix must not rely on all-caps text alone');
 
 // 「關閉」不能只認繁中；英文介面是 Off。
 for (const legacy of [

@@ -426,15 +426,58 @@
         return out;
     }
 
+    // Netflix 字幕名稱會跟著介面語言變，這裡列出「英文」在常見介面語言裡的寫法。
+    // 不在名單裡的介面語言不會觸發大小寫修正，只是不修，不會誤改其他語言。
+    var ENGLISH_SUBTITLE_NAMES = [
+        'English', '英語', '英语', '英文', '영어',
+        'Inglés', 'Inglês', 'Inglese', 'Anglais', 'Englisch',
+        'Engels', 'Engelsk', 'Engelska', 'Englanti', 'Angielski', 'Angličtina',
+        'Английский', 'İngilizce', 'Αγγλικά', 'Tiếng Anh', 'Bahasa Inggris'
+    ];
+    // 字幕名稱裡的 CC 標記，例如 (CC)、[CC]、全形括號（CC），或單獨的 CC。
+    // （ ） 是全形圓括號，［ ］ 是全形方括號。
+    var CC_MARK_PATTERN = /\bCC\b/i;
+    var CC_MARK_WITH_BRACKETS_PATTERN = /[(\[（［]?\s*\bCC\b\s*[)\]）］]?/i;
+
+    function isEnglishCcSubtitleName(name) {
+        if (name == null) return false;
+        var text = String(name).replace(/\s+/g, ' ').trim();
+        if (CC_MARK_PATTERN.test(text) === false) return false;
+
+        var language = text.replace(CC_MARK_WITH_BRACKETS_PATTERN, ' ')
+            .replace(/[\s\-–—]+$/, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+        for (var i = 0; i < ENGLISH_SUBTITLE_NAMES.length; i++) {
+            var english = ENGLISH_SUBTITLE_NAMES[i].toLowerCase();
+            if (language === english) return true;
+            // 例如 "English [Original] (CC)"
+            if (language.indexOf(english + ' ') === 0 || language.indexOf(english + '[') === 0 || language.indexOf(english + '(') === 0) return true;
+        }
+        return false;
+    }
+
+    // 「自動修正英文字幕大小寫」：選項已勾選、這一軌是英文 CC、這句字幕全大寫，三者都成立才轉換。
+    // 主字幕和次字幕都走這裡；西文等其他語言的全大寫字幕原樣保留，避免把人名改成小寫。
+    function fixEnglishCcCase(enabled, subtitleName, text) {
+        if (enabled !== true || text == null) return text;
+        if (isEnglishCcSubtitleName(subtitleName) === false) return text;
+        if (isAllCapsSubtitle(text) === false) return text;
+        return toSentenceCase(text);
+    }
+
     return {
         createSubtitleHistoryState: createSubtitleHistoryState,
         createStorageKey: createStorageKey,
         decodeHtml: decodeHtml,
         findCueText: findCueText,
+        fixEnglishCcCase: fixEnglishCcCase,
         formatSubtitleHistoryTime: formatSubtitleHistoryTime,
         getSubtitleHistoryRows: getSubtitleHistoryRows,
         htmlToSubtitleText: htmlToSubtitleText,
         isAllCapsSubtitle: isAllCapsSubtitle,
+        isEnglishCcSubtitleName: isEnglishCcSubtitleName,
         isSubtitleOffLabel: isSubtitleOffLabel,
         isSubtitleXml: isSubtitleXml,
         normalizeSubtitleHistoryText: normalizeSubtitleHistoryText,

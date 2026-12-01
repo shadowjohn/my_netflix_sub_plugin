@@ -82,12 +82,10 @@ function run_3wa_netflix() {
                 str = str.trim();
                 return str;
             },
-            isAllCapsSubtitle: function (str) { // 是否為全大寫字幕
+            fixEnglishCcCase: function (subTitle, text) { // 自動修正英文 CC 字幕大小寫，主、次字幕共用
                 var core = window.myNetflixSubtitleCore;
-                if (core != null && typeof (core.isAllCapsSubtitle) == "function") {
-                    return core.isAllCapsSubtitle(str);
-                }
-                return false;
+                if (core == null || typeof (core.fixEnglishCcCase) != "function") return text;
+                return core.fixEnglishCcCase(window['my_netflix_auto_fix_english_first_letter_case'] == 'true', subTitle, text);
             },
             isSubtitleOffLabel: function (subTitle) { // 是否為字幕「關閉」選項（各語言介面）
                 var core = window.myNetflixSubtitleCore;
@@ -100,27 +98,6 @@ function run_3wa_netflix() {
             isSubtitleOffSelected: function (subTitle) { // 明確選了「關閉」；null 或空字串代表還沒選，不算
                 if (subTitle == null || String(subTitle).trim() == "") return false;
                 return appClass.method.isSubtitleOffLabel(subTitle);
-            },
-            fix_sentence_first_letter_upper_case: function (str) { // 句子，字首大寫
-                var core = window.myNetflixSubtitleCore;
-                if (core != null && typeof (core.toSentenceCase) == "function") {
-                    return core.toSentenceCase(str);
-                }
-                var txt = str;
-                txt = txt.toLowerCase();
-                var m = txt.split(".");
-                for (var i = 0, max_i = m.length; i < max_i; i++) {
-                    if (m[i].length < 1) continue;
-                    m[i] = m[i].trim();
-                    var first_letter = m[i].charAt(0);
-                    if (/[a-z]/.test(first_letter)) {
-                        m[i] = first_letter.toUpperCase() + m[i].substring(1);
-                    }
-                }
-                txt = m.join('. ');
-                // custom fix “
-                txt = txt.replace(/“[a-z0-9\s]*“/g, x => x.toUpperCase());
-                return txt;
             },
             get_between: function ($data, $s_begin, $s_end) {
                 /*
@@ -4039,10 +4016,8 @@ function run_3wa_netflix() {
 
             if (window['lastWord_a'] != null) {
                 // Issue 90、六人行英文 CC 字幕，有全大寫的問題
-                // 原本只認繁中介面的「英語 (CC)」，英文等其他介面永遠不會觸發；改成直接看字幕是不是全大寫
-                if (window['my_netflix_auto_fix_english_first_letter_case'] == 'true' && appClass.method.isAllCapsSubtitle(window['lastWord_a'])) {
-                    window['lastWord_a'] = appClass.method.fix_sentence_first_letter_upper_case(window['lastWord_a']);
-                }
+                // 只處理英文 CC 軌的全大寫字幕；各介面語言的英文 CC 名稱都認，不再只認繁中介面的「英語 (CC)」
+                window['lastWord_a'] = appClass.method.fixEnglishCcCase(appClass.flag.sub1, window['lastWord_a']);
                 // Issue 98、(可選擇) 自動移除 CC 字幕 [內容]，句首、句尾「-」號
                 if (window['my_netflix_auto_fix_cc'] == 'true' && appClass.method.is_string_like(appClass.flag.sub1, '%(CC)%')) {
                     //如果是 英語 CC 才要處理
@@ -4069,10 +4044,8 @@ function run_3wa_netflix() {
                 if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false) {
 
                     // Issue 90、六人行英文 CC 字幕，有全大寫的問題
-                    // 原本只認繁中介面的「英語 (CC)」，英文等其他介面永遠不會觸發；改成直接看字幕是不是全大寫
-                    if (window['my_netflix_auto_fix_english_first_letter_case'] == 'true' && appClass.method.isAllCapsSubtitle(window['lastWord_b'])) {
-                        window['lastWord_b'] = appClass.method.fix_sentence_first_letter_upper_case(window['lastWord_b']);
-                    }
+                    // 只處理英文 CC 軌的全大寫字幕；各介面語言的英文 CC 名稱都認，不再只認繁中介面的「英語 (CC)」
+                    window['lastWord_b'] = appClass.method.fixEnglishCcCase(appClass.flag.sub2, window['lastWord_b']);
                     // Issue 98、(可選擇) 自動移除 CC 字幕 [內容]，句首、句尾「-」號
                     if (window['my_netflix_auto_fix_cc'] == 'true' && appClass.method.is_string_like(appClass.flag.sub2, '%(CC)%')) {
                         //如果是 英語 CC 才要處理
