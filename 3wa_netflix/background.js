@@ -30,6 +30,7 @@ function run_3wa_netflix() {
     function br2nl(varTest) {
         return varTest.replace(/<br>/g, "\n").replace(/<br \/>/g, "\n");
     }
+    var subtitleXmlCache = new Map();
     var appClass = {
         //debug_mode: true, //怪怪的，先不要
         appVersion: "3.6.10",
@@ -333,12 +334,17 @@ function run_3wa_netflix() {
                     'z-index': -100
                 });
             },
+            cleanPendingSubtitleStorage: function () {
+                Object.keys(localStorage).forEach(function (key) {
+                    if (key.indexOf("my_netflix___SUB_PENDING[") === 0) localStorage.removeItem(key);
+                });
+            },
             setMemory: function (wtfkey, value) {
                 localStorage.setItem(wtfkey, value);
                 appClass.method.saveActiveFavoriteProfileBySettingKey(wtfkey);
             }, // 設定 ram
             getMemory: function (wtfkey) {
-                return localStorage.getItem(wtfkey);
+                return subtitleXmlCache.has(wtfkey) ? subtitleXmlCache.get(wtfkey) : localStorage.getItem(wtfkey);
             }, // 取出 ram
             getSettingsCore: function () {
                 return window.myNetflixSettingsCore || null;
@@ -757,17 +763,6 @@ function run_3wa_netflix() {
                 if (movieID == "" || subTitle == "") return null;
                 return "my_netflix___SUB[" + movieID + "][" + subTitle + "]";
             },
-            getSubtitlePendingStorageKey: function (movieID, subTitle, payload) {
-                if (movieID == null) return null;
-                movieID = String(movieID).trim();
-                subTitle = String(subTitle == null ? "unknown" : subTitle).trim();
-                if (movieID == "" || subTitle == "") return null;
-
-                // Netflix 會預抓下一集字幕；無法確認歸屬時只放隔離區，不覆蓋正式字幕。
-                var capturedAt = payload != null && payload.capturedAt != null ? payload.capturedAt : new Date().getTime();
-                subTitle = subTitle.replace(/[\[\]]/g, "_");
-                return "my_netflix___SUB_PENDING[" + movieID + "][" + subTitle + "][" + capturedAt + "]";
-            },
             setSubtitleCapturePending: function (subKind, subTitle) {
                 if (subKind == null || subTitle == null) return;
                 subTitle = String(subTitle).trim();
@@ -813,40 +808,19 @@ function run_3wa_netflix() {
                 var currentMovieID = appClass.method.getMovieID() || appClass.method.getMemory("movieID");
                 var subTitle = appClass.method.getPendingSubtitleName(payload);
                 var settingsCore = appClass.method.getSettingsCore();
-                var decision = settingsCore != null && typeof (settingsCore.resolveSubtitleXmlStorage) == "function" ?
-                    settingsCore.resolveSubtitleXmlStorage(payload, {
-                        currentMovieId: currentMovieID,
-                        pendingSubtitleName: subTitle
-                    }) :
-                    {
-                        action: subTitle == null ? "quarantine" : "formal",
-                        reason: subTitle == null ? "no_pending_subtitle" : "pending_subtitle_match",
-                        movieId: currentMovieID,
-                        subtitleName: subTitle || payload.language || payload.trackId || "unknown"
-                    };
-
-                if (decision.action == "skip") return;
-
-                var storageKey = decision.action == "formal" ?
-                    appClass.method.getSubtitleStorageKey(decision.movieId, decision.subtitleName) :
-                    appClass.method.getSubtitlePendingStorageKey(decision.movieId, decision.subtitleName, payload);
-                if (storageKey == null) return;
-
-                appClass.method.setMemory(storageKey, payload.xml);
-                appClass.method.setMemory(storageKey + "[META]", JSON.stringify({
-                    action: decision.action || "",
-                    reason: decision.reason || "",
-                    source: payload.source || "",
-                    url: payload.url || "",
-                    language: payload.language || "",
-                    trackId: payload.trackId || "",
-                    capturedAt: payload.capturedAt || new Date().getTime()
-                }));
-
-                if (decision.action == "formal") {
-                    // 同一字幕可能重新抓到不同 XML，直接清 cue cache 最穩。
-                    appClass.flag.subtitleCueCache = {};
-                }
+                if (!settingsCore || typeof settingsCore.resolveSubtitleXmlStorage !== "function") return;
+                var decision = settingsCore.resolveSubtitleXmlStorage(payload, {
+                    currentMovieId: currentMovieID,
+                    pendingSubtitleName: subTitle
+                });
+                // Unverified XML is not used for playback; do not retain it in site storage.
+                if (decision.action !== "formal" || payload.xml.length > 8 * 1024 * 1024) return;
+                var storageKey = appClass.method.getSubtitleStorageKey(decision.movieId, decision.subtitleName);
+                if (storageKey == null || subtitleXmlCache.get(storageKey) === payload.xml) return;
+                subtitleXmlCache.delete(storageKey);
+                subtitleXmlCache.set(storageKey, payload.xml);
+                if (subtitleXmlCache.size > 4) subtitleXmlCache.delete(subtitleXmlCache.keys().next().value);
+                appClass.flag.subtitleCueCache = {};
             },
             registerSubtitleMessageBridge: function () {
                 if (window.__myNetflixSubtitleMessageBridge === true) return;
@@ -1716,6 +1690,7 @@ function run_3wa_netflix() {
         //return; //只有在 netflix 才有效        
     }
 
+    appClass.method.cleanPendingSubtitleStorage();
     appClass.method.registerSubtitleMessageBridge();
 
     // bind ui   

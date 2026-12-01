@@ -39,3 +39,23 @@ assert.deepEqual(
 );
 
 console.log('subtitle storage isolation tests passed');
+
+const vm = require('node:vm');
+const handler = background.match(/handleSubtitleXmlMessage: function[\s\S]*?(?=            registerSubtitleMessageBridge:)/)[0];
+const cleanup = background.match(/cleanPendingSubtitleStorage: function[\s\S]*?(?=            setMemory:)/)?.[0];
+const saved = { 'netflix-setting': 'keep', 'my_netflix_sub1': 'keep', 'my_netflix___SUB_PENDING[1][2][3]': 'legacy', 'my_netflix___SUB_PENDING[1][2][3][META]': 'legacy' };
+const localStorage = { ...saved, removeItem: key => { delete localStorage[key]; } };
+const subtitleXmlCache = new Map();
+const appClass = { flag: {}, method: { getMovieID: () => '9001', getPendingSubtitleName: () => 'English',
+  getSettingsCore: () => settingsCore, getSubtitleStorageKey: (id, name) => id + name,
+  setMemory: () => { throw Object.assign(new Error('storage is full'), { name: 'QuotaExceededError' }); } } };
+const methods = vm.runInNewContext('({' + (cleanup || '') + handler + '})', { window: {}, appClass, localStorage, subtitleXmlCache });
+const xml = '<tt><p begin="0" end="1">A</p></tt>';
+methods.handleSubtitleXmlMessage({ movieId: '9001', movieIdSource: 'manifest', xml });
+assert.equal(subtitleXmlCache.get('9001English'), xml);
+methods.handleSubtitleXmlMessage({ movieId: '9001', movieIdSource: 'location', xml });
+assert.equal(subtitleXmlCache.size, 1);
+methods.cleanPendingSubtitleStorage();
+assert.equal(localStorage['netflix-setting'], 'keep');
+assert.equal(localStorage.my_netflix_sub1, 'keep');
+assert.equal(Object.keys(localStorage).filter(key => key.startsWith('my_netflix___SUB_PENDING[')).length, 0);
