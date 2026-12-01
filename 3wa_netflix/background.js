@@ -82,6 +82,33 @@ function run_3wa_netflix() {
                 str = str.trim();
                 return str;
             },
+            getNativeSubtitleRow: function (label, selected) {
+                if (label == null) return null;
+                var key = "subtitle-item-" + String(label).trim();
+                var selectedKey = "subtitle-item-selected-" + String(label).trim();
+                var attribute = selected ? selectedKey : key;
+                return $("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單'] li").filter(function () {
+                    return this.getAttribute("data-uia") === attribute;
+                }).get(0) || null;
+            },
+            canSwitchNativeSubtitle: function () {
+                var video = $("video")[0];
+                return !appClass.flag.inControl && !appClass.flag.timeLineSliding && !!video && !video.seeking;
+            },
+            requestNativeSubtitle: function (slot, label) {
+                if (!appClass.method.canSwitchNativeSubtitle()) return false;
+                if (appClass.method.getNativeSubtitleRow(label, true)) return true;
+                var row = appClass.method.getNativeSubtitleRow(label, false);
+                if (!row) return false;
+                appClass.method.setSubtitleCapturePending(slot, label);
+                row.click();
+                return true;
+            },
+            canReadNativeSubtitle: function (movieId, label) {
+                return appClass.method.canSwitchNativeSubtitle() &&
+                    movieId === appClass.method.getMovieID() &&
+                    !!appClass.method.getNativeSubtitleRow(label, true);
+            },
             readNativeSubtitleText: function (containers) {
                 var core = window.myNetflixSubtitleCore;
                 if (core != null && typeof (core.readNativeSubtitleText) == "function") {
@@ -3570,7 +3597,6 @@ function run_3wa_netflix() {
                     $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='主要字幕'] svg").clone().prependTo($(this).find("div"));
                     $(this).find("div").find("div").attr('class', set_class);
                     appClass.flag.sub2 = $(this).text().trim();
-                    appClass.method.setSubtitleCapturePending("sub2", appClass.flag.sub2);
 
                     //只有勾勾要明顯些
                     $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='次要字幕'] div div").css({
@@ -3692,16 +3718,16 @@ function run_3wa_netflix() {
             //$("button[data-uia='control-audio-subtitle']").trigger("click");  
             // Issue. 93、修正下方進度條顯示問題
             var currentMovieID = appClass.method.getMovieID();
-            var memorySub2 = appClass.method.getMemory("my_netflix_sub2");
-            var memorySub2Key = appClass.method.getSubtitleStorageKey(currentMovieID, memorySub2 == null ? null : memorySub2.trim());
+            var missingNativeSubtitle = [appClass.flag.sub1, appClass.flag.sub2].some(function (label) {
+                var key = appClass.method.getSubtitleStorageKey(currentMovieID, label);
+                return !appClass.method.isSubtitleOffSelected(label) && key != null && appClass.method.getMemory(key) == null;
+            });
             if ($("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='主要字幕'] li").length == 0) {
                 $("button[data-uia='control-audio-subtitle']").trigger("click");
                 //console.log(" li = 0 ");               
             }
             else if (
-                appClass.method.isSubtitleOffSelected(appClass.flag.sub2) == false &&
-                memorySub2Key != null &&
-                appClass.method.getMemory(memorySub2Key) == null
+                missingNativeSubtitle && appClass.method.canSwitchNativeSubtitle()
             ) {
                 //console.log(" li = 00 ");
                 $("button[data-uia='control-audio-subtitle']").trigger("click");
@@ -3730,7 +3756,10 @@ function run_3wa_netflix() {
 
         appClass.flag.isSubGet = false;
         var useSub1Xml = false;
-        var sub1Key = appClass.method.getSubtitleStorageKey(appClass.method.getMovieID(), appClass.flag.sub1);
+        var subtitleMovieId = appClass.method.getMovieID();
+        var sub1Label = appClass.flag.sub1;
+        var requestedSub1 = false;
+        var sub1Key = appClass.method.getSubtitleStorageKey(subtitleMovieId, sub1Label);
         var sub1XmlSource = sub1Key == null ? null : appClass.method.getMemory(sub1Key);
 
         if (sub1XmlSource != null && appClass.method.isSubtitleOffSelected(appClass.flag.sub1) == false && $("video").length != 0) {
@@ -3742,8 +3771,12 @@ function run_3wa_netflix() {
             useSub1Xml = true;
         }
         else {
-            appClass.method.setSubtitleCapturePending("sub1", appClass.flag.sub1);
-            $("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單'] li[data-uia='subtitle-item-" + appClass.flag.sub1 + "']").trigger("click");
+            requestedSub1 = !appClass.method.isSubtitleOffSelected(sub1Label) &&
+                appClass.method.requestNativeSubtitle("sub1", sub1Label);
+            if (!requestedSub1) {
+                window['lastWord_a'] = "";
+                window['lastImage_a'] = [];
+            }
         }
 
         //window['lastWord_a'] = "";
@@ -3752,6 +3785,13 @@ function run_3wa_netflix() {
         //window['lastImage_b'] = new Array();
         setTimeout(function () {
             if (useSub1Xml == true) return;
+            if (sub1Label !== appClass.flag.sub1 || subtitleMovieId !== appClass.method.getMovieID()) return;
+            if (!requestedSub1 || !appClass.method.canReadNativeSubtitle(subtitleMovieId, sub1Label)) {
+                window['lastWord_a'] = "";
+                window['lastImage_a'] = [];
+                return;
+            }
+            window['lastImage_a'] = [];
             window['lastWord_a'] = appClass.method.readNativeSubtitleText($(".player-timedtext-text-container"));
             if (window['lastWord_a'] != "") {
                 appClass.flag.isSub1Image = false;
@@ -3797,13 +3837,15 @@ function run_3wa_netflix() {
         if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false && appClass.flag.sub1 != appClass.flag.sub2) {
 
             //如果第二字幕已在 memory my_netflix___SUB[movieID][字幕] 直接解晰
-            var sub2Key = appClass.method.getSubtitleStorageKey(appClass.method.getMovieID(), appClass.flag.sub2);
-            if (sub2Key != null && localStorage[sub2Key] != null) {
+            var sub2Label = appClass.flag.sub2;
+            var sub2Key = appClass.method.getSubtitleStorageKey(subtitleMovieId, sub2Label);
+            var sub2XmlSource = sub2Key == null ? null : appClass.method.getMemory(sub2Key);
+            if (sub2XmlSource != null) {
                 //直接從 XML 解內容
                 //此時有可能回上頁，沒有 $("video")
                 if ($("video").length == 0) return;
                 var dt = $("video")[0].currentTime;
-                var txt = appClass.method.xmlSubParse(localStorage.getItem(sub2Key), dt);
+                var txt = appClass.method.xmlSubParse(sub2XmlSource, dt);
                 //console.log(txt);
                 // Issue 110、律政伊人"第1季第4集02:20的對白，如果原英文字幕是2行字，設定為第2字幕時會變為一行字但中間沒有空格隔開的問題
                 window['lastWord_b'] = txt || "";
@@ -3814,9 +3856,23 @@ function run_3wa_netflix() {
             else {
                 //原來 2.1 版點不停的流程
                 setTimeout(function () {
-                    appClass.method.setSubtitleCapturePending("sub2", appClass.flag.sub2);
-                    $("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單'] li[data-uia='subtitle-item-" + appClass.flag.sub2 + "']").trigger("click");
+                    if (sub2Label !== appClass.flag.sub2 || subtitleMovieId !== appClass.method.getMovieID()) return;
+                    if (!appClass.method.requestNativeSubtitle("sub2", sub2Label)) {
+                        window['lastWord_b'] = "";
+                        window['lastImage_b'] = [];
+                        appClass.flag.isSubGet = true;
+                        return;
+                    }
                     setTimeout(function () {
+                        if (sub2Label !== appClass.flag.sub2 || !appClass.method.canReadNativeSubtitle(subtitleMovieId, sub2Label)) {
+                            if (sub2Label === appClass.flag.sub2 && subtitleMovieId === appClass.method.getMovieID()) {
+                                window['lastWord_b'] = "";
+                                window['lastImage_b'] = [];
+                            }
+                            appClass.flag.isSubGet = true;
+                            return;
+                        }
+                        window['lastImage_b'] = [];
                         if (appClass.method.isSubtitleOffLabel(appClass.flag.sub2) == false) {
                             //window['lastWord_b'] = $(".player-timedtext-text-container").text();
                             //console.log("window['lastWord_b']: " + window['lastWord_b']);
@@ -3828,9 +3884,7 @@ function run_3wa_netflix() {
                             }
                             window['lastWord_b'] = _m.join(" ");
                             if (window['lastWord_b'] != "") {
-                                appClass.flag.isSub1Image = false;
-                                //移除字幕
-                                $(".player-timedtext-text-container").remove();
+                                appClass.flag.isSub2Image = false;
                             }
                             //if ($(".image-based-subtitles svg image").length > 0) {
                             //圖片型字幕
