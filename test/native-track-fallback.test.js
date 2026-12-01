@@ -9,9 +9,9 @@ test('native fallback only clicks an available track and trusts a confirmed nati
   assert.ok(source, 'native source must be checked before reading fallback');
   const flag = { inControl: false, timeLineSliding: false };
   const video = { seeking: false };
-  let rows = [], selected = '', clicks = 0, pending = [], movie = 'A';
+  let rows = [], selected = '', clicks = 0, pending = [], movie = 'A', menuOpen = true;
   const appClass = { flag };
-  const $ = selector => selector === 'video' ? [video] : {
+  const $ = selector => selector === 'video' ? [video] : !selector.endsWith(' li') ? { length: Number(menuOpen) } : {
     filter: predicate => ({ get: () => rows.find(row => predicate.call(row)) })
   };
   const row = (key, checked) => ({
@@ -46,6 +46,19 @@ test('native fallback only clicks an available track and trusts a confirmed nati
   assert.equal(methods.canReadNativeSubtitle('A', 'English'), true);
   assert.equal(methods.requestNativeSubtitle('sub2', 'English'), true);
   assert.deepEqual(pending, [['sub2', 'English']]);
+  rows = [];
+  menuOpen = false;
+  flag.inControl = true;
+  assert.equal(methods.canReadNativeSubtitle('A', 'English'), true);
+  assert.equal(methods.canReadNativeSubtitle('A', 'Chinese'), false);
+  assert.equal(methods.requestNativeSubtitle('sub2', 'English'), true);
+  assert.equal(clicks, 1);
+  menuOpen = true;
+  rows = [row('Chinese', true), row('English', false)];
+  assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);
+  menuOpen = false;
+  rows = [];
+  assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);
   assert.equal(clicks, 1);
   video.seeking = true;
   assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);

@@ -101,15 +101,27 @@ function run_3wa_netflix() {
                 if (!appClass.method.canSwitchNativeSubtitle()) return false;
                 var row = appClass.method.getNativeSubtitleRow(label, false);
                 if (!row) return false;
+                appClass.flag.confirmedNativeSubtitle = null;
                 appClass.method.setSubtitleCapturePending(slot, label);
                 row.click();
                 return true;
             },
             canReadNativeSubtitle: function (movieId, label) {
                 var video = $("video")[0];
-                return !!video && !video.seeking &&
-                    movieId === appClass.method.getMovieID() &&
-                    !!appClass.method.getNativeSubtitleRow(label, true);
+                if (!video || video.seeking || !movieId || movieId !== appClass.method.getMovieID() || label == null) return false;
+                if (appClass.method.getNativeSubtitleRow(label, true)) {
+                    appClass.flag.confirmedNativeSubtitle = { movieId: movieId, video: video, label: label };
+                    return true;
+                }
+                var confirmed = appClass.flag.confirmedNativeSubtitle;
+                if (!confirmed) return false;
+                if (confirmed.movieId !== movieId || confirmed.video !== video ||
+                    ($("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單']").length && !appClass.method.getNativeSubtitleRow(confirmed.label, true))) {
+                    appClass.flag.confirmedNativeSubtitle = null;
+                    return false;
+                }
+                // Volume and timeline controls can unmount the menu without changing the selected track.
+                return confirmed.label === label;
             },
             readNativeSubtitleText: function (containers) {
                 var core = window.myNetflixSubtitleCore;
@@ -3222,6 +3234,12 @@ function run_3wa_netflix() {
         //重新註冊字大小
         appClass.method.registerFontSize();
     });
+
+    document.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest("div[data-uia='selector-audio-subtitle'] li")) {
+            appClass.flag.confirmedNativeSubtitle = null;
+        }
+    }, true);
 
     clearInterval(appClass.interval.subtitleInterval);
     appClass.interval.subtitleInterval = setInterval(function () {
