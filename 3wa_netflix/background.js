@@ -1162,20 +1162,11 @@ function run_3wa_netflix() {
                         }, 6000);
                     }
 
-                    appClass.flag.mouse.X = e.originalEvent.screenX;
-                    appClass.flag.mouse.Y = e.originalEvent.screenY;
-                    if (appClass.flag.mouse.Y > $(window).height() * 80 / 100) {
-                        appClass.flag.inControl = true;
-                        //$("#my3wanetflix_alert_sub_comments").stop().show();
-                        //setTimeout(function () {
-                        //    $("#my3wanetflix_alert_sub_comments").fadeOut();
-                        //}, 1000);
-                    }
-                    else {
-                        appClass.flag.inControl = false;
-                        //$("#my3wanetflix_alert_sub_comments").hide();
-                    }
-                    //console.log("appClass.flag.inControl: " + appClass.flag.inControl);
+                    appClass.flag.mouse.X = e.originalEvent.clientX;
+                    appClass.flag.mouse.Y = e.originalEvent.clientY;
+                    // Only actual controls, not the whole lower part of the video, pause native menu capture.
+                    appClass.flag.inControl = !!(e.target && e.target.closest &&
+                        e.target.closest("[data-uia='controls-standard'], [data-uia='timeline'], [data-uia='timeline-bar'], [data-uia='timeline-knob']"));
                 });
 
                 if ($("body").attr('isDefinedKeyup') != "YES") {
@@ -3253,6 +3244,7 @@ function run_3wa_netflix() {
                 clearTimeout(window['isPlayTimeLineTimeout']);
                 window['isPlayTimeLineTimeout'] = setTimeout(function () {
                     appClass.flag.isPlayTimeLine = false;
+                    appClass.flag.timeLineSliding = false;
                 }, 2000);
             });
 
