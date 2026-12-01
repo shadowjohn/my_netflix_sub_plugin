@@ -42,3 +42,10 @@
 - Actions run 41458347367：Build & Release 成功；Firefox AMO 日誌確認 Version 3.6.9 has been published。兩個公開 Release ZIP 已下載回來核對 SHA-256 與全部來源檔案（文字正規化 CRLF / LF）均一致。
 - Chrome Web Store 發布失敗：mnao305/chrome-extension-upload@v6.0.0 回覆 HTTP 400 Bad Request，未輸出更細錯誤，並提示至 Developer Dashboard 手動上傳。嘗試以瀏覽器工具開啟後台回覆 Not allowed，未進行手動上傳。未將此失敗歸因於程式或憑證；Chrome 商店上架仍待處理，GitHub ZIP 可直接下載使用。
 - 本次發版工作流程：https://github.com/shadowjohn/my_netflix_sub_plugin/actions/runs/41458347367 。後續若處理 Chrome 發布，保留既有 v3.6.9 tag / Release，不重送已成功的 Firefox 發布。
+
+## 2026-12-02
+
+- 整理 Windows 試裝驗收結果至 v3.6.10 測試分支。從既有遠端分支快轉，保留 Grefer 在 PR #32 的三筆原始提交，另加入已驗收的雙字幕與原生進度條修正。
+- 文字字幕備援會確認目前集數、影片元素及軌道，再由播放器切軌，避免自動開啟字幕選單收掉原生進度條。字幕 XML 在分頁記憶體內快取，沿用歸戶檢查。
+- 整合版核心檔案與 Brave 實播驗收的 checkout 一致。21 項 Node 測試及 JS／PHP 語法檢查通過；Chrome／Firefox 兩份 V3.6.10 ZIP 已在暫存目錄驗證，Firefox 實播待驗。
+- README 記錄測試版安裝、版本說明與 Grefer、阿寶（Codex）的致謝。先試用幾天，再決定主線合併、標籤與正式發版。

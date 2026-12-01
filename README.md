@@ -139,6 +139,15 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 <a target="_blank" href="https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/2.mp4">使用方法影片</a>
 
 <h2>使用方法：</h2>
+<h3>V3.6.10 測試版安裝</h3>
+<p>這版先在 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/tree/v3.6.10"><code>v3.6.10</code> 分支</a>試用幾天，確認穩定後再合併回主線。</p>
+<ol>
+  <li><a href="https://github.com/shadowjohn/my_netflix_sub_plugin/archive/refs/heads/v3.6.10.zip">下載測試分支 ZIP</a> 並完整解壓縮。新增測試版前，先停用已啟用的舊版 3waNetflix。</li>
+  <li>Chrome／Brave：在擴充功能管理頁開啟「開發人員模式」，按「載入未封裝項目」，選擇解壓後的 <code>3wa_netflix</code> 資料夾。</li>
+  <li>Firefox：在 <code>about:debugging#/runtime/this-firefox</code> 選「載入暫時附加元件」，開啟 <code>firefox_extension/3wa_netflix/manifest.json</code>。重啟 Firefox 後需再載入一次。</li>
+  <li>重整 Netflix 播放頁，在右下角字幕選單選好主、次字幕。可試換集、切回原本的字幕，以及從中央直接滑到進度條中段。</li>
+</ol>
+<h3>正式版安裝</h3>
 1、使用官方 Chrome Store 安裝：https://chrome.google.com/webstore/detail/3wanetflix/hpmbbonnlchnbbakdegcbbflbjgganaf/related
 從 Store 安裝直接跳步驟 9 直接看使用範例即可
 
@@ -178,7 +187,7 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/V1.9_4.mp4?raw=true
 <br>
 <img src="screenshot/7.png">
-10、如果只是要更新的版本，可以把 manifest.json、background.js 覆蓋<br>
+10、手動更新時，請用新版完整的 <code>3wa_netflix</code> 資料夾更新，再到擴充功能管理頁重新載入。<br>
 <br>
 <img src="screenshot/6.png">
 11、然後按一下「紅圈圈起」的地方，就可以重新載入模組<br>
@@ -188,6 +197,18 @@ https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/V1.9_4.
 <br>
 <br>
 <h2>版本說明：</h2>
+<h3>V3.6.10 測試版（2026-12-02）</h3>
+<ul>
+  <li>修正 Netflix 非繁中介面的字幕選擇。主、次字幕選擇會延續到下一集，切走後也能切回原字幕。</li>
+  <li>套用字幕時比對完整名稱，分清 <code>English</code> 與 <code>English (CC)</code>，並辨識 Netflix 字幕選單上的「關閉」選項。</li>
+  <li>「自動修正英文字幕大小寫」可用於不同介面的英文 CC 全大寫字幕。按句修正大小寫，處理句號後的引號、括號，並保留空白、標點及常見縮寫。</li>
+  <li>修正中英雙字幕對不齊或顯示到另一軌的問題。讀取原生字幕前會核對目前的集數及已選軌道，並保留字幕原有換行。</li>
+  <li>可從影片中央直接滑到 Netflix 原生進度條並拖曳。滑鼠在進度條下方時，BAR 可和中英雙字幕同時工作；中央點擊也能暫停或繼續播放。</li>
+  <li>文字字幕備援可直接透過播放器確認及切換軌道，避免背景開啟字幕選單時讓 BAR 突然收起。</li>
+  <li>已攔截的字幕 XML 改用分頁記憶體快取，避免塞滿 Netflix 網站儲存空間而出現 <code>QuotaExceededError</code>。字幕仍依影片和軌道歸戶。</li>
+  <li>Firefox 測試版同步更新，已驗證轉版與載入設定。本次 Netflix 實播驗收在 Brave 完成。</li>
+</ul>
+<p>感謝 <a href="https://github.com/Grefer">Grefer</a> 在 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/pull/32">PR #32</a> 提供非繁中介面的選軌、換集及英文 CC 修正。也感謝阿寶（Codex）協助修好雙字幕同步、原生 BAR 和字幕快取，並一輪一輪陪我實播驗證。</p>
 <pre>
   (2026-11-02) V3.6.9 版:
 	1、修正全螢幕時長字幕溢位造成捲軸反覆出現、消失，讓影片寬度來回變動的問題，已完成使用者實測驗收。
