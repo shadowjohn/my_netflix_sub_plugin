@@ -60,6 +60,7 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 	(2022-01-28) https://chrome.google.com/webstore/detail/3wanetflix/hpmbbonnlchnbbakdegcbbflbjgganaf/related
 <br>
 <h2>版本：</h2>
+	V3.6.10 (2026-12-02)<br>
 	V3.6.9 (2026-11-02)<br>
 	V3.6.8 (2026-06-22)<br>
 	V3.6.7 (2026-06-16)<br>
@@ -197,19 +198,26 @@ https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/V1.9_4.
 <br>
 <br>
 <h2>版本說明：</h2>
-<h3>V3.6.10 測試版（2026-12-02）</h3>
-<ul>
-  <li>修正 Netflix 非繁中介面的字幕選擇。主、次字幕選擇會延續到下一集，切走後也能切回原字幕。</li>
-  <li>套用字幕時比對完整名稱，分清 <code>English</code> 與 <code>English (CC)</code>，並辨識 Netflix 字幕選單上的「關閉」選項。</li>
-  <li>「自動修正英文字幕大小寫」可用於不同介面的英文 CC 全大寫字幕。按句修正大小寫，處理句號後的引號、括號，並保留空白、標點及常見縮寫。</li>
-  <li>修正中英雙字幕對不齊或顯示到另一軌的問題。讀取原生字幕前會核對目前的集數及已選軌道，並保留字幕原有換行。</li>
-  <li>可從影片中央直接滑到 Netflix 原生進度條並拖曳。滑鼠在進度條下方時，BAR 可和中英雙字幕同時工作；中央點擊也能暫停或繼續播放。</li>
-  <li>文字字幕備援可直接透過播放器確認及切換軌道，避免背景開啟字幕選單時讓 BAR 突然收起。</li>
-  <li>已攔截的字幕 XML 改用分頁記憶體快取，避免塞滿 Netflix 網站儲存空間而出現 <code>QuotaExceededError</code>。字幕仍依影片和軌道歸戶。</li>
-  <li>Firefox 測試版同步更新，已驗證轉版與載入設定。本次 Netflix 實播驗收在 Brave 完成。</li>
-</ul>
-<p>感謝 <a href="https://github.com/Grefer">Grefer</a> 在 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/pull/32">PR #32</a> 提供非繁中介面的選軌、換集及英文 CC 修正。也感謝阿寶（Codex）協助修好雙字幕同步、原生 BAR 和字幕快取，並一輪一輪陪我實播驗證。</p>
 <pre>
+  (2026-12-02) V3.6.10 版:
+	1、修正 Netflix 非繁中介面的字幕選擇。
+	   主、次字幕選擇會延續到下一集，切走後也能切回原字幕。
+	2、套用字幕時比對完整名稱，分清 English 與 English (CC)，
+	   並辨識 Netflix 字幕選單上的「關閉」選項。
+	3、「自動修正英文字幕大小寫」可用於不同介面的英文 CC 全大寫字幕。
+	   按句修正大小寫，處理句號後的引號、括號，並保留空白、標點及常見縮寫。
+	4、修正中英雙字幕對不齊或顯示到另一軌的問題。
+	   讀取原生字幕前會核對目前的集數及已選軌道，並保留字幕原有換行。
+	5、可從影片中央直接滑到 Netflix 原生進度條並拖曳。
+	   滑鼠在進度條下方時，BAR 可和中英雙字幕同時工作；中央點擊也能暫停或繼續播放。
+	6、文字字幕備援可直接透過播放器確認及切換軌道，
+	   避免背景開啟字幕選單時讓 BAR 突然收起。
+	7、已攔截的字幕 XML 改用分頁記憶體快取，
+	   避免塞滿 Netflix 網站儲存空間而出現 QuotaExceededError。字幕仍依影片和軌道歸戶。
+	8、Firefox 測試版同步更新，已驗證轉版與載入設定。
+	   本次 Netflix 實播驗收在 Brave 完成。
+	感謝 <a href="https://github.com/Grefer">Grefer</a> 在 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/pull/32">PR #32</a> 提供非繁中介面的選軌、換集及英文 CC 修正。
+	也感謝阿寶（Codex）協助修好雙字幕同步、原生 BAR 和字幕快取，並一輪一輪陪我實播驗證。&#10;
   (2026-11-02) V3.6.9 版:
 	1、修正全螢幕時長字幕溢位造成捲軸反覆出現、消失，讓影片寬度來回變動的問題，已完成使用者實測驗收。
 
