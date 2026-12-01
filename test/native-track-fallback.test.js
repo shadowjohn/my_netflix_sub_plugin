@@ -18,7 +18,8 @@ test('native fallback only clicks an available track and trusts a confirmed nati
     getAttribute: name => name === 'data-uia' ? (checked ? 'subtitle-item-selected-' : 'subtitle-item-') + key : null,
     click: () => { clicks++; selected = key; }
   });
-  const methods = vm.runInNewContext('({' + source[0] + '})', { appClass, $ });
+  let now = 1000;
+  const methods = vm.runInNewContext('({' + source[0] + '})', { appClass, $, Date: { now: () => now } });
   appClass.method = Object.assign(methods, {
     getMovieID: () => movie,
     setSubtitleCapturePending: (...args) => pending.push(args)
@@ -44,6 +45,7 @@ test('native fallback only clicks an available track and trusts a confirmed nati
   assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);
   rows = [row('Chinese', false), row('English', true)];
   assert.equal(methods.canReadNativeSubtitle('A', 'English'), true);
+  assert.equal(methods.requestNativeSubtitle('sub1', 'Chinese'), false, 'an in-flight secondary capture must not be interrupted by the primary');
   assert.equal(methods.requestNativeSubtitle('sub2', 'English'), true);
   assert.deepEqual(pending, [['sub2', 'English']]);
   rows = [];
@@ -65,6 +67,12 @@ test('native fallback only clicks an available track and trusts a confirmed nati
   video.seeking = false;
   movie = 'B';
   assert.equal(methods.canReadNativeSubtitle('A', 'English'), false);
+  movie = 'A';
+  menuOpen = true;
+  flag.inControl = false;
+  rows = [row('Chinese', false), row('English', true)];
+  now += 1800;
+  assert.equal(methods.requestNativeSubtitle('sub1', 'Chinese'), true, 'a missing track can try again after the capture window');
 });
 
 test('the capture loop preserves cached rows on hover and never copies the wrong native row', () => {
