@@ -92,14 +92,98 @@ function run_3wa_netflix() {
                     return this.getAttribute("data-uia") === attribute;
                 }).get(0) || null;
             },
+            isNativeBarWakeArea: function (mouse = appClass.flag.mouse) {
+                var video = $("video")[0];
+                if (!video) return false;
+                var box = video.getBoundingClientRect();
+                return box.height > 0 && mouse.X >= box.left && mouse.X < box.right &&
+                    mouse.Y >= box.bottom - box.height * 0.20 && mouse.Y < box.bottom;
+            },
+            wakeNativeBar: function (event) {
+                if (!event || !event.isTrusted || event.pointerType !== "mouse") return;
+                if (!appClass.method.isNativeBarWakeArea({ X: event.clientX, Y: event.clientY })) {
+                    appClass.flag.nativeBarWakeRequested = false;
+                    return;
+                }
+                if (appClass.flag.nativeBarWakeRequested || event.buttons || !(event.target instanceof HTMLVideoElement)) return;
+
+                var player = event.target.closest("[data-uia='player']");
+                var controls = player && player.querySelector("[data-uia='controls-standard']");
+                if (!controls || controls.querySelector("[data-uia='timeline'], [data-uia='timeline-bar'], [data-uia='scrubber-rail']")) return;
+                var volume = controls.querySelector("button[data-uia^='control-volume-']");
+                if (!volume || volume.getClientRects().length === 0) return;
+
+                // Netflix restores its missing timeline when the pointer leaves the volume control.
+                appClass.flag.nativeBarWakeRequested = true;
+                volume.dispatchEvent(new PointerEvent("pointerout", {
+                    bubbles: true,
+                    composed: true,
+                    relatedTarget: event.target,
+                    pointerId: event.pointerId,
+                    pointerType: event.pointerType,
+                    isPrimary: event.isPrimary,
+                    clientX: event.clientX,
+                    clientY: event.clientY
+                }));
+            },
+            isOverNativeControl: function () {
+                var mouse = appClass.flag.mouse;
+                var target = document.elementFromPoint(mouse.X, mouse.Y);
+                // Recheck the hit after Netflix mounts or removes controls underneath a stationary pointer.
+                return !!(target && target.closest(
+                    "[data-uia='timeline'], [data-uia='timeline-bar'], [data-uia='timeline-knob'], " +
+                    "[data-uia='controls-standard'] :is(button, [role='button'], [role='slider'], input, a[href]), " +
+                    "[data-uia='scrubber-rail'], [data-uia='episode-preview'], [data-uia='episode-pane'], [data-uia='playback-speed']"
+                ));
+            },
             canSwitchNativeSubtitle: function () {
                 var video = $("video")[0];
-                return !appClass.flag.inControl && !appClass.flag.timeLineSliding && !!video && !video.seeking;
+                return !!video && !video.seeking && !appClass.flag.timeLineSliding && !appClass.method.isOverNativeControl();
+            },
+            playerSubtitleRequest: function (action, movieId, label) {
+                var video = $("video")[0];
+                if (!video || !video.dispatchEvent || !movieId || typeof label !== "string" || !label.trim()) return null;
+                var response = null;
+                var responseEvent = "3waNetflix:subtitle-player-response";
+                var receive = function (event) { response = event.detail; };
+                video.addEventListener(responseEvent, receive, { once: true });
+                try {
+                    // A string detail can cross the Firefox content-script boundary too.
+                    video.dispatchEvent(new CustomEvent("3waNetflix:subtitle-player-request", {
+                        bubbles: true,
+                        detail: JSON.stringify({ action: action, movieId: movieId, label: label.trim() })
+                    }));
+                } finally {
+                    video.removeEventListener(responseEvent, receive);
+                }
+                var validResponse = action === "status" ? "available" : "requested";
+                return response === "selected" || response === validResponse ? response : null;
+            },
+            shouldOpenNativeSubtitleMenu: function (movieId, needsSettings) {
+                if ($("div[data-uia='watch-video'] div[data-uia='selector-audio-subtitle']").length) return false;
+                if (needsSettings && appClass.flag.isControllerUIClosed === false) return true;
+                // Opening the native subtitle menu unmounts the timeline.
+                if (appClass.method.isNativeBarWakeArea() && $("[data-uia='timeline'], [data-uia='timeline-bar']").length) return false;
+                if (needsSettings) return true;
+                if (!appClass.method.canSwitchNativeSubtitle()) return false;
+                return [[appClass.flag.sub1, appClass.flag.isSub1Image], [appClass.flag.sub2, appClass.flag.isSub2Image]].some(function (slot) {
+                    var label = slot[0];
+                    var key = appClass.method.getSubtitleStorageKey(movieId, label);
+                    if (key == null || appClass.method.isSubtitleOffSelected(label)) return false;
+                    return slot[1] === true || (appClass.method.getMemory(key) == null &&
+                        appClass.method.playerSubtitleRequest("status", movieId, label) == null);
+                });
             },
             requestNativeSubtitle: function (slot, label) {
-                // Reading the selected track does not open the player menu.
-                if (appClass.method.canReadNativeSubtitle(appClass.method.getMovieID(), label)) return true;
+                var movieId = appClass.method.getMovieID();
+                if (appClass.method.canReadNativeSubtitle(movieId, label)) return true;
                 if (!appClass.method.canSwitchNativeSubtitle()) return false;
+                var response = appClass.method.playerSubtitleRequest("select", movieId, label);
+                if (response != null) {
+                    appClass.flag.confirmedNativeSubtitle = null;
+                    if (response === "requested") appClass.method.setSubtitleCapturePending(slot, label);
+                    return true;
+                }
                 var row = appClass.method.getNativeSubtitleRow(label, false);
                 if (!row) return false;
                 appClass.flag.confirmedNativeSubtitle = null;
@@ -110,6 +194,8 @@ function run_3wa_netflix() {
             canReadNativeSubtitle: function (movieId, label) {
                 var video = $("video")[0];
                 if (!video || video.seeking || !movieId || movieId !== appClass.method.getMovieID() || label == null) return false;
+                var playerTrack = appClass.method.playerSubtitleRequest("status", movieId, label);
+                if (playerTrack != null) return playerTrack === "selected";
                 if (appClass.method.getNativeSubtitleRow(label, true)) {
                     appClass.flag.confirmedNativeSubtitle = { movieId: movieId, video: video, label: label };
                     return true;
@@ -1117,6 +1203,10 @@ function run_3wa_netflix() {
                     'padding': '8px'
                 });
                 */
+                $("body").off("pointermove.myNetflixNativeBar").on("pointermove.myNetflixNativeBar", function (e) {
+                    appClass.method.wakeNativeBar(e.originalEvent);
+                });
+
                 $("body").unbind("mousemove").bind("mousemove", function (e) {
                     //console.log(e.originalEvent);
                     // 滑鼠一移動，就改 cursor
@@ -1179,9 +1269,6 @@ function run_3wa_netflix() {
 
                     appClass.flag.mouse.X = e.originalEvent.clientX;
                     appClass.flag.mouse.Y = e.originalEvent.clientY;
-                    // Only actual controls, not the whole lower part of the video, pause native menu capture.
-                    appClass.flag.inControl = !!(e.target && e.target.closest &&
-                        e.target.closest("[data-uia='controls-standard'], [data-uia='timeline'], [data-uia='timeline-bar'], [data-uia='timeline-knob']"));
                 });
 
                 if ($("body").attr('isDefinedKeyup') != "YES") {
@@ -1630,8 +1717,8 @@ function run_3wa_netflix() {
             isSub1Image: false, //第一字幕是否圖片
             isSub2Image: false, //第二字幕是否圖片
             timelineBarDom: null, //播放條
+            nativeBarWakeRequested: false,
             timeLineSliding: false, //是否捲動中
-            inControl: false, //滑鼠是否在下方控制區
             lastSubTime: null, //影片最後抓到字幕的時間
             isCheckSub1: false, //是否已檢查目前進入控制項是主字幕
             isSkipIntro: false, //是否已跳過片頭，一片只會跳過一次
@@ -3669,7 +3756,7 @@ function run_3wa_netflix() {
         tmp += 'appClass.flag.timeLineSliding : ' + appClass.flag.timeLineSliding;
         */
         //console.log(tmp);
-        if (appClass.flag.inControl == true) {
+        if (appClass.method.isOverNativeControl()) {
             //修正滑鼠移入下方控制項，沒有捲軸的問題
             // Issue 43、滑鼠進入下方 Control 區，時間軸需要顯示，不用透過滑過聲音鈕
             if ($("div.active.ltr-omkt8s").attr('my_isClicked') == null) {
@@ -3695,7 +3782,6 @@ function run_3wa_netflix() {
             $("div[data-uia='scrubber-rail']").length == 0 && //調聲音
             $("div[data-uia='playback-speed']").length == 0 && //播放速度
             appClass.flag.timeLineSliding == false && //不能在捲播放速度時
-            appClass.flag.inControl == false && // 滑鼠不能在控制區
             $("video").length > 0 && $("video")[0].currentTime <= ($("video")[0].duration * 99 / 100.0) && // (Issue 77 當影片播放進入最後 1%，停止翻譯字幕)
             $("video").length > 0 && $("video")[0].paused == false //暫停時不用一直翻譯 (Issue 78 當影片暫停時，停止翻譯字幕)
 
@@ -3711,29 +3797,11 @@ function run_3wa_netflix() {
             //}
             //console.log("點了..." + $("button[data-uia='control-audio-subtitle']").length);
             //$("button[data-uia='control-audio-subtitle']").trigger("click");  
-            // Issue. 93、修正下方進度條顯示問題
             var currentMovieID = appClass.method.getMovieID();
-            var missingNativeSubtitle = [appClass.flag.sub1, appClass.flag.sub2].some(function (label) {
-                var key = appClass.method.getSubtitleStorageKey(currentMovieID, label);
-                return !appClass.method.isSubtitleOffSelected(label) && key != null && appClass.method.getMemory(key) == null;
-            });
-            if ($("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='主要字幕'] li").length == 0) {
+            var needsSettings = $("#subMain_div").find("div[reqc='我的字幕選單'] div[reqc='主要字幕'] li").length == 0;
+            if (appClass.method.shouldOpenNativeSubtitleMenu(currentMovieID, needsSettings)) {
                 $("button[data-uia='control-audio-subtitle']").trigger("click");
-                //console.log(" li = 0 ");               
             }
-            else if (
-                missingNativeSubtitle && appClass.method.canSwitchNativeSubtitle()
-            ) {
-                //console.log(" li = 00 ");
-                $("button[data-uia='control-audio-subtitle']").trigger("click");
-                //window['control-audio-subtitle_' + appClass.method.getMovieID()] = "control-audio-subtitle_clicked";
-            }
-            if ((appClass.flag.isSub1Image == true && appClass.method.isSubtitleOffSelected(appClass.flag.sub1) == false) || (appClass.flag.isSub2Image == true && appClass.method.isSubtitleOffSelected(appClass.flag.sub2) == false)) {
-                $("button[data-uia='control-audio-subtitle']").trigger("click");
-                //console.log(" li = 000 ");
-            }
-
-            //console.log("點了");
         }
         //修正，如果找不到「原本的字幕選單」，他在 watch-video 裡面...
         if ($("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單']").length == 0) {

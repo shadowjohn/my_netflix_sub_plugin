@@ -32,6 +32,16 @@
                 "content.js"
             ],
             "run_at": "document_idle"
+        },
+        {
+            "js": [
+                "page-hook.js"
+            ],
+            "matches": [
+                "https://www.netflix.com/*"
+            ],
+            "run_at": "document_start",
+            "world": "MAIN"
         }
     ]
 }

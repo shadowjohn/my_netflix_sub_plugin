@@ -242,6 +242,57 @@
         };
     }
 
+    function playerSubtitleStatus(video, request) {
+        var movieId = getMovieId();
+        if (!movieId || request?.movieId !== movieId || typeof request.label !== 'string' ||
+            (request.action !== 'status' && request.action !== 'select')) return 'unavailable';
+        var label = request.label.trim();
+        if (!label) return 'unavailable';
+
+        var manager = window.netflix?.appContext?.state?.playerApp?.getAPI?.()?.videoPlayer;
+        var sessions = manager?.getAllPlayerSessionIds?.();
+        if (!Array.isArray(sessions)) return 'unavailable';
+        var players = sessions.map(function (session) {
+            return manager.getVideoPlayerBySessionId(session);
+        }).filter(function (player) {
+            return String(player?.getMovieId?.()) === movieId && player?.getElement?.()?.contains(video);
+        });
+        if (players.length !== 1) return 'unavailable';
+
+        var player = players[0];
+        var tracks = player.getTimedTextTrackList?.();
+        if (!Array.isArray(tracks) || typeof player.getTimedTextTrack !== 'function') return 'unavailable';
+        var matches = tracks.filter(function (track) {
+            return track?.trackId != null && !track.isNoneTrack && !track.isForcedNarrative &&
+                !track.isImageBased && track.displayName?.trim() === label;
+        });
+        if (matches.length !== 1) return 'unavailable';
+
+        var track = matches[0];
+        if (player.getTimedTextTrack()?.trackId === track.trackId) return 'selected';
+        if (typeof player.setTimedTextTrack !== 'function') return 'unavailable';
+        if (request.action === 'status') return 'available';
+
+        // The player expects the original descriptor object from its own list.
+        var switching = player.setTimedTextTrack(track);
+        if (typeof switching?.catch === 'function') switching.catch(function () {});
+        return 'requested';
+    }
+
+    window.addEventListener('3waNetflix:subtitle-player-request', function (event) {
+        var video = event.target;
+        if (!(video instanceof HTMLVideoElement) || !video.isConnected ||
+            !video.matches("[data-uia='player'] video") || typeof event.detail !== 'string') return;
+        var status = 'unavailable';
+        try {
+            status = playerSubtitleStatus(video, JSON.parse(event.detail));
+        }
+        catch (e) {
+            // The isolated script can fall back to Netflix's normal subtitle menu.
+        }
+        video.dispatchEvent(new CustomEvent('3waNetflix:subtitle-player-response', { detail: status }));
+    });
+
     hookFetch();
     hookXhr();
 })();

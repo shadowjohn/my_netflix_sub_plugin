@@ -59,12 +59,15 @@ $manifest['permissions'] = array_filter($manifest['permissions'] ?? [], function
     return $perm !== 'scripting';
 });
 
-// 補上 content_scripts（簡單預設 content.js）
-$manifest['content_scripts'] = [[
+// 保留在頁面環境執行的腳本，再加入 Firefox 的 content.js。
+$mainWorldScripts = array_filter($manifest['content_scripts'] ?? [], static function ($script) {
+    return ($script['world'] ?? '') === 'MAIN';
+});
+$manifest['content_scripts'] = array_merge([[
     'matches' => $manifest['host_permissions'] ?? ["<all_urls>"],
     'js' => ['libs/jquery-3.7.1.min.js', 'settings-core.js', 'subtitle-core.js', 'content.js'],
     'run_at' => 'document_idle'
-]];
+]], $mainWorldScripts);
 
 // 搬移 host_permissions → permissions（V2 用）
 if (isset($manifest['host_permissions'])) {
