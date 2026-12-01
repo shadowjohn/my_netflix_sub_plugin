@@ -94,9 +94,7 @@ function run_3wa_netflix() {
             },
             canSwitchNativeSubtitle: function () {
                 var video = $("video")[0];
-                var capture = appClass.flag.nativeSubtitleCapture;
-                return !appClass.flag.inControl && !appClass.flag.timeLineSliding && !!video && !video.seeking &&
-                    !(capture && capture.video === video && capture.movieId === appClass.method.getMovieID() && Date.now() < capture.until);
+                return !appClass.flag.inControl && !appClass.flag.timeLineSliding && !!video && !video.seeking;
             },
             requestNativeSubtitle: function (slot, label) {
                 // Reading the selected track does not open the player menu.
@@ -105,8 +103,6 @@ function run_3wa_netflix() {
                 var row = appClass.method.getNativeSubtitleRow(label, false);
                 if (!row) return false;
                 appClass.flag.confirmedNativeSubtitle = null;
-                // Give the new track time to produce a cue or XML before selecting another one.
-                appClass.flag.nativeSubtitleCapture = { video: $("video")[0], movieId: appClass.method.getMovieID(), until: Date.now() + 1800 };
                 appClass.method.setSubtitleCapturePending(slot, label);
                 row.click();
                 return true;
@@ -3726,8 +3722,7 @@ function run_3wa_netflix() {
                 //console.log(" li = 0 ");               
             }
             else if (
-                missingNativeSubtitle && appClass.method.canSwitchNativeSubtitle() &&
-                $("div[data-uia='selector-audio-subtitle'][reqc='原本的字幕選單']").length === 0
+                missingNativeSubtitle && appClass.method.canSwitchNativeSubtitle()
             ) {
                 //console.log(" li = 00 ");
                 $("button[data-uia='control-audio-subtitle']").trigger("click");
