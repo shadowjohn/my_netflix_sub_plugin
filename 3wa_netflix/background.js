@@ -82,6 +82,13 @@ function run_3wa_netflix() {
                 str = str.trim();
                 return str;
             },
+            readNativeSubtitleText: function (containers) {
+                var core = window.myNetflixSubtitleCore;
+                if (core != null && typeof (core.readNativeSubtitleText) == "function") {
+                    return core.readNativeSubtitleText(containers.toArray());
+                }
+                return containers.text();
+            },
             fixEnglishCcCase: function (subTitle, text) { // 自動修正英文 CC 字幕大小寫，主、次字幕共用
                 var core = window.myNetflixSubtitleCore;
                 if (core == null || typeof (core.fixEnglishCcCase) != "function") return text;
@@ -3753,22 +3760,7 @@ function run_3wa_netflix() {
         //window['lastImage_b'] = new Array();
         setTimeout(function () {
             if (useSub1Xml == true) return;
-            //window['lastWord_a'] = $(".player-timedtext-text-container").text();
-            //console.log("window['lastWord_a']: " + window['lastWord_a']);
-            //這裡的 $(".player-timedtext-text-container") 有可能是多行...
-            //Issue (Done 2022-09-25)50、英文字幕，二行字會黏在一起
-            var _m = new Array();
-            for (var i = 0, max_i = $(".player-timedtext-text-container").length; i < max_i; i++) {
-                //斷行會變 \n
-                //console.log($(".player-timedtext-text-container").eq(i).html().replace("<br>", "__3WA__N__"));
-                $(".player-timedtext-text-container").eq(i).html($(".player-timedtext-text-container").eq(i).html().replace("<br>", "__3WA__N__")).text();
-                var _sm = $(".player-timedtext-text-container").eq(i).text().split("__3WA__N__");
-                for (var j = 0, max_j = _sm.length; j < max_j; j++) {
-                    _m.push(_sm[j]);
-                }
-            }
-            //人民仍需要斷行!?            
-            window['lastWord_a'] = _m.join("\n");
+            window['lastWord_a'] = appClass.method.readNativeSubtitleText($(".player-timedtext-text-container"));
             if (window['lastWord_a'] != "") {
                 appClass.flag.isSub1Image = false;
                 //試看看移除字幕...

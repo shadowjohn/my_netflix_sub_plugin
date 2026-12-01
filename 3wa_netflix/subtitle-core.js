@@ -467,8 +467,28 @@
         return toSentenceCase(text);
     }
 
+    // Read line breaks without writing into the native subtitle DOM.
+    function readNativeSubtitleText(containers) {
+        function read(node) {
+            if (node.nodeType === 3) return node.nodeValue || '';
+            if (node.nodeType === 1 && String(node.nodeName).toUpperCase() === 'BR') return '\n';
+            if (node.nodeType !== 1 && node.nodeType !== 11) return '';
+            var text = '';
+            for (var i = 0; i < node.childNodes.length; i++) {
+                text += read(node.childNodes[i]);
+            }
+            return text;
+        }
+        var lines = [];
+        for (var i = 0; i < containers.length; i++) {
+            lines.push(read(containers[i]));
+        }
+        return lines.join('\n');
+    }
+
     return {
         createSubtitleHistoryState: createSubtitleHistoryState,
+        readNativeSubtitleText: readNativeSubtitleText,
         createStorageKey: createStorageKey,
         decodeHtml: decodeHtml,
         findCueText: findCueText,
