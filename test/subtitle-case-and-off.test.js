@@ -28,6 +28,18 @@ assert.equal(core.toSentenceCase('THE FBI CALLED.\nI KNOW.'), 'The FBI called.\n
 assert.equal(core.toSentenceCase('10 A.M. TOMORROW'), '10 a.m. Tomorrow');
 assert.equal(core.toSentenceCase(null), '');
 
+// 句號後緊跟右引號、右括號時，後面是新句子。
+assert.equal(core.toSentenceCase('HE SAID "GO." THEN HE LEFT.'), 'He said "go." Then he left.');
+assert.equal(core.toSentenceCase('(HE LEAVES.) SHE CRIES.'), '(He leaves.) She cries.');
+assert.equal(core.toSentenceCase('SHE SAID “NO.” THEN SHE LEFT.'), 'She said “no.” Then she left.');
+assert.equal(core.toSentenceCase("HE SAID 'NO.' THEN LEFT."), "He said 'no.' Then left.");
+assert.equal(core.toSentenceCase('HE SAID "GO."'), 'He said "go."');
+// 問號、驚嘆號後接右引號時，後面常是 she said 這類說明，維持小寫。
+assert.equal(core.toSentenceCase('"HELLO!" SHE SAID.'), '"Hello!" she said.');
+assert.equal(core.toSentenceCase('HE YELLED "RUN!" AND WE RAN.'), 'He yelled "run!" and we ran.');
+// 刪節號後接右引號仍不算句尾。
+assert.equal(core.toSentenceCase('"WAIT..." HE SAID.'), '"Wait..." he said.');
+
 // 「關閉」在各語言介面的叫法。
 assert.equal(core.isSubtitleOffLabel('關閉'), true);
 assert.equal(core.isSubtitleOffLabel('关闭'), true);

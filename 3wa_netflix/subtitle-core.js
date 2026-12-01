@@ -378,6 +378,14 @@
         return ch === '' || /\s/.test(ch);
     }
 
+    // 句號後面緊跟的右引號、右括號（例如 "GO." THEN、(HE LEAVES.) SHE）不影響句尾判斷。
+    var CLOSING_DELIMITERS = '"”\'’)]';
+
+    function charAfterClosingDelimiters(text, index) {
+        while (index < text.length && CLOSING_DELIMITERS.indexOf(text.charAt(index)) !== -1) index++;
+        return text.charAt(index);
+    }
+
     // 全大寫字幕改成一般句子大小寫：開頭、換行後、句號／問號／驚嘆號後的第一個字母大寫，其餘小寫。
     // 刪節號不當句尾，原本的空白與標點都保留（舊版 split('.') 再 join('. ') 會把 "..." 變成 ". . ."）。
     function toSentenceCase(text) {
@@ -401,9 +409,10 @@
                 capitalizeNext = true;
             }
             else if ((ch === '!' || ch === '?') && isSentenceBoundary(next)) {
+                // 問號、驚嘆號後若是右引號，後面常接 she said 這類說明，英文慣例小寫，所以不跳過引號。
                 capitalizeNext = true;
             }
-            else if (ch === '.' && lower.charAt(i - 1) !== '.' && next !== '.' && isSentenceBoundary(next)) {
+            else if (ch === '.' && lower.charAt(i - 1) !== '.' && next !== '.' && isSentenceBoundary(charAfterClosingDelimiters(lower, i + 1))) {
                 capitalizeNext = true;
             }
         }
