@@ -68,6 +68,7 @@ jobs:
   publish-chrome:
     name: Publish to Chrome Web Store
     needs: build-and-release
+    if: ${{ needs.build-and-release.outputs.version != '3.6.10' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download Chrome Zip

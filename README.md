@@ -109,7 +109,7 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 	其中 <code>chrome2firefox.php</code> 並不是單純複製檔案，而是把 Chrome Manifest V3 與 Firefox 相容格式的差異整理成固定規則，自動完成 manifest 轉換、background / content script 輸出與目錄同步。<br>
 	這套腳本是建立在實際比對 Chrome / Firefox extension 差異後整理出來的流程，因此可以在維持開發速度的同時，降低手動轉版與打包時出錯的機率。<br>
 	若要進行 release 打包，可直接使用 <code>run_zip.php</code> 讀取目前版本號，自動建立 release 資料夾、輸出 Firefox 版本，並分別產出 Chrome / Firefox zip。<br>
-	推送 <code>v*</code> tag 時，GitHub Actions 會自動執行 <code>.github/workflows/publish.yml</code>，重新打包、建立 GitHub Release，並送出 Chrome Web Store / Firefox AMO 發布流程。<br>
+	推送 <code>v*</code> tag 時，GitHub Actions 會自動執行 <code>.github/workflows/publish.yml</code>，重新打包、建立 GitHub Release，並送出商店發布流程。V3.6.10 的 Chrome ZIP 由維護者手動送審。<br>
 
 <br><br>
 <img src="screenshot/V1.9_0.png">
@@ -140,22 +140,14 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 <a target="_blank" href="https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/2.mp4">使用方法影片</a>
 
 <h2>使用方法：</h2>
-<h3>V3.6.10 測試版安裝</h3>
-<p>V3.6.10 已通過實播驗收並合併至主線，可從 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/tree/v3.6.10"><code>v3.6.10</code> 分支</a>下載原始碼試裝。</p>
-<ol>
-  <li><a href="https://github.com/shadowjohn/my_netflix_sub_plugin/archive/refs/heads/v3.6.10.zip">下載測試分支 ZIP</a> 並完整解壓縮。新增測試版前，先停用已啟用的舊版 3waNetflix。</li>
-  <li>Chrome／Brave：在擴充功能管理頁開啟「開發人員模式」，按「載入未封裝項目」，選擇解壓後的 <code>3wa_netflix</code> 資料夾。</li>
-  <li>Firefox：在 <code>about:debugging#/runtime/this-firefox</code> 選「載入暫時附加元件」，開啟 <code>firefox_extension/3wa_netflix/manifest.json</code>。重啟 Firefox 後需再載入一次。</li>
-  <li>重整 Netflix 播放頁，在右下角字幕選單選好主、次字幕。可試換集、切回原本的字幕，以及從中央直接滑到進度條中段。</li>
-</ol>
 <h3>正式版安裝</h3>
-1、使用官方 Chrome Store 安裝：https://chrome.google.com/webstore/detail/3wanetflix/hpmbbonnlchnbbakdegcbbflbjgganaf/related
-從 Store 安裝直接跳步驟 9 直接看使用範例即可
+1、從 <a href="https://chromewebstore.google.com/detail/3wanetflix/hpmbbonnlchnbbakdegcbbflbjgganaf">Chrome 線上應用程式商店</a> 或 <a href="https://addons.mozilla.org/zh-TW/firefox/addon/3wanetflix/">Firefox 附加元件商店</a> 安裝。<br>
+從商店安裝可直接跳到步驟 9。Chrome／Brave 若尚未收到商店更新，可下載下方 V3.6.10 ZIP 手動安裝。
 
 或
 
 (原始檔下載安裝方法)：<br>
-(V3.6.9 雙字幕 最新版) https://github.com/shadowjohn/my_netflix_sub_plugin/raw/main/release/V3.6.9/3wa_netflix.zip <br>
+(V3.6.10 雙字幕 最新版) https://github.com/shadowjohn/my_netflix_sub_plugin/releases/download/v3.6.10/3wa_netflix_chrome_v3.6.10.zip <br>
 (V3.6.0 雙字幕 穩定版) https://github.com/shadowjohn/my_netflix_sub_plugin/raw/main/release/V3.6.0/3wa_netflix.zip <br>
 (V1.8 單字幕 穩定版) https://github.com/shadowjohn/my_netflix_sub_plugin/raw/main/release/V1.8/3wa_netflix.zip <br>
 (歷代版本) https://github.com/shadowjohn/my_netflix_sub_plugin/raw/main/release/ <br>
@@ -170,9 +162,9 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 4、開啟擴充功能，開發人員模式打開，選擇「載入未封裝項目」
 <br>
 <img src="screenshot/2.png">
-5、選擇資料夾到剛才解壓縮檔案後的「3wa_netflix」目錄，按下「選擇資料夾」
+5、選擇解壓縮後含有 <code>manifest.json</code> 的資料夾，按下「選擇資料夾」。
 <img src="screenshot/3.png">
-<p align="center">要選到裡面目錄的「3wa_netflix」才是正確哦</p>
+<p align="center">請確認所選資料夾可直接看到 manifest.json。</p>
 <img src="screenshot/5.png">
 <p align="center">要看到套件有匯入成功，且有啟動</p>
 <img src="screenshot/4.png"><br>
@@ -188,7 +180,7 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/V1.9_4.mp4?raw=true
 <br>
 <img src="screenshot/7.png">
-10、手動更新時，請用新版完整的 <code>3wa_netflix</code> 資料夾更新，再到擴充功能管理頁重新載入。<br>
+10、手動更新時，請用新版 ZIP 的完整內容更新原本的擴充功能資料夾，再到擴充功能管理頁重新載入。<br>
 <br>
 <img src="screenshot/6.png">
 11、然後按一下「紅圈圈起」的地方，就可以重新載入模組<br>
@@ -214,7 +206,7 @@ https://github.com/shadowjohn/my_netflix_sub_plugin/blob/main/screenshot/V1.9_4.
 	   避免背景開啟字幕選單時讓 BAR 突然收起。
 	7、已攔截的字幕 XML 改用分頁記憶體快取，
 	   避免塞滿 Netflix 網站儲存空間而出現 QuotaExceededError。字幕仍依影片和軌道歸戶。
-	8、Firefox 測試版同步更新，已驗證轉版與載入設定。
+	8、Firefox 版同步更新，已驗證轉版與載入設定。
 	   本次 Netflix 實播驗收在 Brave 完成。
 	感謝 <a href="https://github.com/Grefer">Grefer</a> 在 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/pull/32">PR #32</a> 提供非繁中介面的選軌、換集及英文 CC 修正。
 	也感謝阿寶（Codex）協助修好雙字幕同步、原生 BAR 和字幕快取，並一輪一輪陪我實播驗證。&#10;

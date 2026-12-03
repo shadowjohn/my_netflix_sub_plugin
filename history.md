@@ -53,3 +53,4 @@
 ## 2026-12-03
 
 - 羽山老弟實播一天後確認 V3.6.10 穩定，將測試版 90dcac4 快轉合併至 main，同步更新 README 的合併狀態。
+- 羽山老弟授權 V3.6.10 正式發版。README 更新正式安裝連結，最新 Chrome ZIP 改用 GitHub Release 資產。GitHub Actions 打包兩版並送出 Firefox AMO，V3.6.10 的 Chrome 商店上傳交由羽山老弟手動處理。
