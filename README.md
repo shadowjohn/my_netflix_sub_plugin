@@ -141,7 +141,7 @@ Netflix 雙字幕的心得分享：https://3wa.tw/blog/blog.php?id=1986 <br>
 
 <h2>使用方法：</h2>
 <h3>V3.6.10 測試版安裝</h3>
-<p>這版先在 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/tree/v3.6.10"><code>v3.6.10</code> 分支</a>試用幾天，確認穩定後再合併回主線。</p>
+<p>V3.6.10 已通過實播驗收並合併至主線，可從 <a href="https://github.com/shadowjohn/my_netflix_sub_plugin/tree/v3.6.10"><code>v3.6.10</code> 分支</a>下載原始碼試裝。</p>
 <ol>
   <li><a href="https://github.com/shadowjohn/my_netflix_sub_plugin/archive/refs/heads/v3.6.10.zip">下載測試分支 ZIP</a> 並完整解壓縮。新增測試版前，先停用已啟用的舊版 3waNetflix。</li>
   <li>Chrome／Brave：在擴充功能管理頁開啟「開發人員模式」，按「載入未封裝項目」，選擇解壓後的 <code>3wa_netflix</code> 資料夾。</li>
